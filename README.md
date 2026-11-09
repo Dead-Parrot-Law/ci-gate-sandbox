@@ -27,5 +27,15 @@ docker run --rm -p 4321:4321 ci-gate-sandbox
 | `/` | Home |
 | `/about` | About the firm |
 | `/contact` | Contact form, posts to `/api/contact` |
+| `/newsletter` | Newsletter signup, posts to `/api/newsletter` |
+| `/search` | Site search (runs in the browser) |
+| `/login` | Member login, posts to `/api/login` |
+| `/portal` | Client portal, needs a login |
+
+## Test account
+For testing the client portal, including logged-in scans:
+
+- Email: `test@deadparrot.example`
+- Password: `norwegian-blue-2026`
 
 Security headers are set in `src/middleware.ts`.
