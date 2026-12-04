@@ -29,3 +29,5 @@ docker run --rm -p 4321:4321 ci-gate-sandbox
 | `/contact` | Contact form, posts to `/api/contact` |
 
 Security headers are set in `src/middleware.ts`.
+CI security gate validation test.
+Hello World!
