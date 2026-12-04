@@ -1,0 +1,9 @@
+10003	FAIL	Vulnerability rule
+10010	FAIL	Cookie security
+10011	FAIL	Cookie security
+10020	FAIL	Clickjacking protection
+10021	FAIL	Content type protection
+10038	WARN	Content Security Policy
+10054	FAIL	Cookie security
+10063	WARN	Permissions Policy
+10098	FAIL	Cross-domain configuration

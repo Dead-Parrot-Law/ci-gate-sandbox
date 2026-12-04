@@ -1,0 +1,161 @@
+
+name: Security Gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+
+  dependencies:
+    name: Dependency Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Run OSV Scanner
+        run: |
+          status=0
+
+          docker run --rm -v "$PWD":/src \
+            ghcr.io/google/osv-scanner:latest \
+            scan source -L /src/bun.lock \
+            --format json > osv-results.json || status=$?
+
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            echo "OSV Scanner encountered an error"
+            exit "$status"
+          fi
+
+          jq -e '
+            (.results | type == "array") and
+            ([.results[].packages[].groups[]? |
+              (.max_severity | tonumber? // -1) |
+              select(. >= 7 or . < 0)] | length == 0)
+          ' osv-results.json
+
+          echo "No high or critical vulnerabilities found"
+
+  secrets:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        run: |
+          docker run --rm -v "$PWD":/repo \
+            zricethezav/gitleaks:latest git /repo --redact \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+  static-analysis:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Run Semgrep
+        run: |
+          docker run --rm -v "$PWD":/src \
+            semgrep/semgrep semgrep scan \
+            --config p/default --severity ERROR --error /src
+
+  headers:
+    name: Security Headers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install Go
+        uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
+        with:
+          go-version: '1.26'
+          cache: false
+
+      - name: Run unit tests
+        working-directory: headercheck
+        run: go test -v ./...
+
+      - name: Build headercheck
+        working-directory: headercheck
+        run: go build -o headercheck .
+
+      - name: Build website
+        run: docker build -t ci-gate-sandbox .
+
+      - name: Start website
+        run: |
+          docker run -d --name website \
+            -p 4321:4321 ci-gate-sandbox
+
+      - name: Wait for website
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://localhost:4321 > /dev/null; then
+              echo "Website is ready"
+              exit 0
+            fi
+            echo "Waiting for website ($i/30)..."
+            sleep 2
+          done
+          echo "Website failed to start"
+          docker logs website
+          exit 1
+
+      - name: Run headercheck
+        working-directory: headercheck
+        run: ./headercheck http://localhost:4321
+
+      - name: Stop website
+        if: always()
+        run: docker rm -f website || true
+
+  dynamic-scan:
+    name: Dynamic Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Build website
+        run: docker build -t ci-gate-sandbox .
+
+      - name: Start website
+        run: |
+          docker run -d --name website \
+            -p 4321:4321 ci-gate-sandbox
+
+      - name: Wait for website
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://localhost:4321 > /dev/null; then
+              echo "Website is ready"
+              exit 0
+            fi
+            echo "Waiting for website ($i/30)..."
+            sleep 2
+          done
+          echo "Website failed to start"
+          docker logs website
+          exit 1
+
+      - name: Run OWASP ZAP
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/security:/zap/wrk" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:4321 \
+            -c zap-rules.tsv -I
+
+      - name: Stop website
+        if: always()
+        run: docker rm -f website || true
+
