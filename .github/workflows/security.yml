@@ -51,7 +51,8 @@ jobs:
       - name: Run Gitleaks
         run: |
           docker run --rm -v "$PWD":/repo \
-            zricethezav/gitleaks:latest git /repo --redact
+            zricethezav/gitleaks:latest git /repo --redact \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
 
   static-analysis:
     name: Static Analysis
