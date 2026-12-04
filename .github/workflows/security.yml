@@ -65,7 +65,11 @@ jobs:
         run: |
           docker run --rm -v "$PWD":/src \
             semgrep/semgrep semgrep scan \
-            --config p/default --severity ERROR --error /src
+            --config p/default \
+            --config p/security-audit \
+            --severity ERROR \
+            --severity WARNING \
+            --error /src
 
   headers:
     name: Security Headers
