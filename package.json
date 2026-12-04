@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@astrojs/node": "11.1.11",
-    "astro": "7.4.7"
+    "astro": "7.4.7",
+    "lodash": "4.17.20"
   }
 }
