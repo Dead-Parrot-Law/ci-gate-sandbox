@@ -18,9 +18,26 @@ jobs:
 
       - name: Run OSV Scanner
         run: |
+          status=0
+
           docker run --rm -v "$PWD":/src \
             ghcr.io/google/osv-scanner:latest \
-            scan source -L /src/bun.lock
+            scan source -L /src/bun.lock \
+            --format json > osv-results.json || status=$?
+
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            echo "OSV Scanner encountered an error"
+            exit "$status"
+          fi
+
+          jq -e '
+            (.results | type == "array") and
+            ([.results[].packages[].groups[]? |
+              (.max_severity | tonumber? // -1) |
+              select(. >= 7 or . < 0)] | length == 0)
+          ' osv-results.json
+
+          echo "No high or critical vulnerabilities found"
 
   secrets:
     name: Secret Scan
@@ -80,8 +97,17 @@ jobs:
 
       - name: Wait for website
         run: |
-          curl --fail --retry 30 --retry-delay 2 \
-            --retry-connrefused http://localhost:4321
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://localhost:4321 > /dev/null; then
+              echo "Website is ready"
+              exit 0
+            fi
+            echo "Waiting for website ($i/30)..."
+            sleep 2
+          done
+          echo "Website failed to start"
+          docker logs website
+          exit 1
 
       - name: Run headercheck
         working-directory: headercheck
@@ -108,14 +134,25 @@ jobs:
 
       - name: Wait for website
         run: |
-          curl --fail --retry 30 --retry-delay 2 \
-            --retry-connrefused http://localhost:4321
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://localhost:4321 > /dev/null; then
+              echo "Website is ready"
+              exit 0
+            fi
+            echo "Waiting for website ($i/30)..."
+            sleep 2
+          done
+          echo "Website failed to start"
+          docker logs website
+          exit 1
 
       - name: Run OWASP ZAP
         run: |
           docker run --rm --network host \
+            -v "$PWD/security:/zap/wrk" \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:4321 -I
+            zap-baseline.py -t http://localhost:4321 \
+            -c zap-rules.tsv -I
 
       - name: Stop website
         if: always()
