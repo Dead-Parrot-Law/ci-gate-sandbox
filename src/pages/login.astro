@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+const failed = Astro.url.searchParams.has('error');
+---
+<Base title="Client login">
+  <h1>Client login</h1>
+  {failed && <p class="notice">That email and password don't match.</p>}
+  <form method="post" action="/api/login">
+    <label>Email <input name="email" type="email" required autocomplete="username" /></label>
+    <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
+    <button type="submit">Log in</button>
+  </form>
+</Base>

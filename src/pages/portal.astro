@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import { decodeSession, SESSION_COOKIE } from '../lib/session';
+
+const session = decodeSession(Astro.cookies.get(SESSION_COOKIE)?.value);
+if (!session) {
+  return Astro.redirect('/login');
+}
+---
+<Base title="Client portal">
+  <h1>Client portal</h1>
+  <p>You're logged in as {session.user}.</p>
+  <div class="card">
+    <h2>Your matters</h2>
+    <p>Consumer complaint: open. We're waiting for the seller's reply.</p>
+  </div>
+  {session.role === 'admin' && (
+    <div class="card">
+      <h2>Admin</h2>
+      <p>All client case files, billing, staff accounts.</p>
+    </div>
+  )}
+  <form method="post" action="/api/logout"><button type="submit">Log out</button></form>
+</Base>

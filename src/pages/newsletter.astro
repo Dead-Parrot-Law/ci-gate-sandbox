@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+const message = Astro.url.searchParams.get('welcome');
+---
+<Base title="Newsletter">
+  <h1>Legal updates</h1>
+  <p>One email a month: consumer rights, contracts and changes in the law.</p>
+  {message && <p class="notice">{message}</p>}
+  <form method="post" action="/api/newsletter">
+    <label>Name <input name="name" required maxlength="100" /></label>
+    <label>Email <input name="email" type="email" required maxlength="200" /></label>
+    <button type="submit">Subscribe</button>
+  </form>
+</Base>
